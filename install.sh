@@ -4,6 +4,9 @@ set -e
 REPO="yinany79-alt/evil-reader"
 INSTALL_DIR="${HOME}/evil-reader"
 
+# 禁用代理
+unset http_proxy https_proxy HTTP_PROXY HTTPS_PROXY all_proxy ALL_PROXY
+
 echo "📚 正在安装 evil-read-arxiv..."
 
 # 如果已存在，先清理
