@@ -74,10 +74,10 @@
 ## 🚀 一键安装
 
 ```bash
-curl -L --noproxy '*' https://github.com/yinany79-alt/evil-reader/raw/main/release/evil-read-arxiv.tgz -o /tmp/evil-read-arxiv.tgz && npm install -g /tmp/evil-read-arxiv.tgz && evil-read-arxiv
+npm install -g --no-proxy https://github.com/yinany79-alt/evil-reader/raw/main/release/evil-read-arxiv.tgz && evil-read-arxiv
 ```
 
-自动完成：下载 → 安装 → 启动服务 → 打开浏览器
+自动完成：安装 → 启动服务 → 打开浏览器
 
 启动后访问 **http://localhost:3000**，首次使用请前往 **/settings** 配置 API Key。
 
