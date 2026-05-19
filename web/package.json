@@ -1,7 +1,15 @@
 {
-  "name": "web",
-  "version": "0.1.0",
-  "private": true,
+  "name": "evil-read-arxiv",
+  "version": "1.0.0",
+  "description": "evil-read-arxiv - 论文阅读工作流，支持 AI 智能摘要、偏好学习、中英双语",
+  "private": false,
+  "type": "module",
+  "bin": {
+    "evil-read-arxiv": "./bin/evil-read-arxiv.cjs"
+  },
+  "engines": {
+    "node": ">=20"
+  },
   "scripts": {
     "dev": "next dev",
     "build": "next build",

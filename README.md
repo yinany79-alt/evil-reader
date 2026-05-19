@@ -74,16 +74,14 @@
 ## 🚀 一键安装
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/yinany79-alt/evil-reader/main/install.sh | bash
+npm install -g https://github.com/yinany79-alt/evil-reader/raw/main/release/evil-read-arxiv.tgz && evil-read-arxiv
 ```
 
-自动完成：克隆项目 → 安装依赖 → 构建 → 启动
+自动完成：安装 → 启动服务 → 打开浏览器
 
 启动后访问 **http://localhost:3000**，首次使用请前往 **/settings** 配置 API Key。
 
----
-
-## 安装（手动）
+要求：Node.js >= 20
 
 ### 前置要求
 
