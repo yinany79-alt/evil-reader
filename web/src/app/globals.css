@@ -1,24 +1,123 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap');
 @import "tailwindcss";
 
 :root {
-  --bg-primary: #0d1117;
-  --bg-secondary: #161b22;
-  --bg-card: #1a1a2e;
-  --border: #30363d;
-  --text-primary: #e0e0e0;
-  --text-secondary: #888888;
-  --accent-blue: #4fc3f7;
-  --accent-green: #66bb6a;
-  --accent-orange: #ffa726;
-  --accent-red: #e53935;
-  --accent-purple: #e040fb;
+  /* Light mode surface */
+  --canvas-dark: #f8f9fa;
+  --surface-dark-soft: #e5e7eb;
+  --surface-dark: #ffffff;
+  --surface-hover: #f3f4f6;
+  --bg-primary: var(--canvas-dark);
+  --bg-secondary: var(--surface-dark-soft);
+  --bg-card: var(--surface-dark);
+  --border: var(--surface-dark-soft);
+
+  /* Glass surface base color (used by .glass utilities) */
+  --surface-glass: 248 249 250;
+  --surface-glass-ink: 26 26 46;
+
+  /* Light mode text */
+  --ink: #1a1a2e;
+  --text-primary: var(--ink);
+  --body: #6b7280;
+  --text-secondary: var(--body);
+
+  /* Brand accents — same in both themes */
+  --accent-orange: #f97316;
+  --accent-magenta: #e879f9;
+  --accent-periwinkle: #a5b4fc;
+  --accent-mint: #99f6e4;
+
+  /* Functional accents — same in both themes */
+  --accent-blue: #60a5fa;
+  --accent-green: #4ade80;
+  --accent-red: #f87171;
+  --accent-purple: #c084fc;
+
+  /* CTA */
+  --primary: #ffffff;
+
+  /* Hairline */
+  --hairline: #d1d5db;
+}
+
+.dark {
+  /* Dark mode surface */
+  --canvas-dark: #0a0a12;
+  --surface-dark-soft: #1a1b2e;
+  --surface-dark: #222338;
+  --surface-hover: #2a2b42;
+  --bg-primary: var(--canvas-dark);
+  --bg-secondary: var(--surface-dark-soft);
+  --bg-card: var(--surface-dark);
+  --border: var(--surface-dark-soft);
+
+  /* Glass surface base color (used by .glass utilities) */
+  --surface-glass: 18 18 30;
+  --surface-glass-ink: 232 232 237;
+
+  /* Dark mode text */
+  --ink: #e8e8ed;
+  --text-primary: var(--ink);
+  --body: #8b8b9e;
+  --text-secondary: var(--body);
+
+  /* CTA */
+  --primary: #000000;
+
+  /* Hairline */
+  --hairline: #ebebeb;
 }
 
 body {
-  background: var(--bg-primary);
+  position: relative;
+  background-color: var(--bg-primary);
+  background-image:
+    radial-gradient(60% 50% at 18% 0%, color-mix(in oklab, var(--accent-orange) 20%, transparent), transparent 60%),
+    radial-gradient(50% 40% at 92% 100%, color-mix(in oklab, var(--accent-periwinkle) 18%, transparent), transparent 65%),
+    radial-gradient(45% 35% at 100% 20%, color-mix(in oklab, var(--accent-magenta) 12%, transparent), transparent 70%);
+  background-attachment: fixed;
+  background-repeat: no-repeat;
   color: var(--text-primary);
   overflow: hidden;
   height: 100dvh;
+  font-family: 'Inter', system-ui, -apple-system, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+@layer utilities {
+  .glass {
+    background-color: rgb(var(--surface-glass) / 0.55);
+    backdrop-filter: blur(20px) saturate(140%);
+    -webkit-backdrop-filter: blur(20px) saturate(140%);
+    border: 1px solid rgb(var(--surface-glass-ink) / 0.10);
+  }
+  .glass-strong {
+    background-color: rgb(var(--surface-glass) / 0.72);
+    backdrop-filter: blur(28px) saturate(150%);
+    -webkit-backdrop-filter: blur(28px) saturate(150%);
+    border: 1px solid rgb(var(--surface-glass-ink) / 0.12);
+  }
+  .glass-soft {
+    background-color: rgb(var(--surface-glass) / 0.38);
+    backdrop-filter: blur(14px) saturate(135%);
+    -webkit-backdrop-filter: blur(14px) saturate(135%);
+    border: 1px solid rgb(var(--surface-glass-ink) / 0.08);
+  }
+}
+
+/* Typography utilities */
+.font-display {
+  font-family: 'Inter', system-ui, -apple-system, sans-serif;
+  letter-spacing: -0.01em;
+}
+
+.font-mono-label {
+  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  font-weight: 500;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
 }
 
 /* Card swipe animation */
@@ -51,7 +150,7 @@ body {
   animation: pulse-feedback 0.3s ease;
 }
 
-/* Like bounce animation (Douyin-style) */
+/* Like bounce animation */
 @keyframes like-bounce {
   0% { transform: scale(1); }
   25% { transform: scale(1.2); }
@@ -75,6 +174,15 @@ body {
   animation: shake 0.3s ease;
 }
 
+/* Analysis progress pulse */
+@keyframes progress-pulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(96, 165, 250, 0.4); }
+  50% { box-shadow: 0 0 0 6px rgba(96, 165, 250, 0); }
+}
+.progress-pulse {
+  animation: progress-pulse 1.5s ease-in-out infinite;
+}
+
 /* Image lightbox */
 .lightbox-overlay {
   animation: lightbox-fade-in 0.2s ease;
@@ -82,6 +190,22 @@ body {
 @keyframes lightbox-fade-in {
   from { opacity: 0; }
   to { opacity: 1; }
+}
+
+/* Toast animations */
+@keyframes toast-in {
+  from { transform: translateY(-20px); opacity: 0; }
+  to { transform: translateY(0); opacity: 1; }
+}
+.toast-enter {
+  animation: toast-in 0.3s ease forwards;
+}
+@keyframes toast-out {
+  from { transform: translateY(0); opacity: 1; }
+  to { transform: translateY(-20px); opacity: 0; }
+}
+.toast-exit {
+  animation: toast-out 0.2s ease forwards;
 }
 
 /* Scrollbar styling */
@@ -94,4 +218,265 @@ body {
 ::-webkit-scrollbar-thumb {
   background: var(--border);
   border-radius: 2px;
+}
+
+/* Paper analysis markdown rendering */
+.paper-analysis {
+  font-size: 0.875rem;
+  line-height: 1.8;
+  color: var(--ink);
+}
+
+/* Section headings — h2 is a major section with accent bar */
+.paper-analysis h2 {
+  font-size: 1.0625rem;
+  font-weight: 700;
+  color: var(--ink);
+  margin-top: 2rem;
+  margin-bottom: 0.75rem;
+  padding-bottom: 0.5rem;
+  padding-left: 0.75rem;
+  border-bottom: 1px solid var(--surface-dark-soft);
+  border-left: 3px solid var(--accent-blue);
+  letter-spacing: 0.01em;
+}
+.paper-analysis h2:first-child {
+  margin-top: 0;
+}
+
+/* Sub-section headings */
+.paper-analysis h3 {
+  font-size: 0.9375rem;
+  font-weight: 600;
+  color: var(--ink);
+  margin-top: 1.25rem;
+  margin-bottom: 0.5rem;
+  padding-left: 0.25rem;
+}
+
+/* Paragraphs */
+.paper-analysis p {
+  margin-bottom: 0.625rem;
+  color: var(--ink);
+  opacity: 0.9;
+}
+
+/* Lists — with custom markers */
+.paper-analysis ul,
+.paper-analysis ol {
+  margin-bottom: 0.75rem;
+  padding-left: 1.25rem;
+}
+.paper-analysis ul {
+  list-style: none;
+}
+.paper-analysis ul > li {
+  position: relative;
+  padding-left: 0.75rem;
+}
+.paper-analysis ul > li::before {
+  content: '';
+  position: absolute;
+  left: -0.25rem;
+  top: 0.55rem;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: var(--accent-blue);
+}
+.paper-analysis ol {
+  list-style-type: decimal;
+  counter-reset: item;
+}
+.paper-analysis ol > li {
+  padding-left: 0.25rem;
+}
+
+.paper-analysis li {
+  margin-bottom: 0.375rem;
+  color: var(--ink);
+  opacity: 0.9;
+  line-height: 1.7;
+}
+
+/* Bold text — accent color for emphasis */
+.paper-analysis strong {
+  color: var(--ink);
+  font-weight: 700;
+}
+
+/* Inline code — technical terms */
+.paper-analysis code {
+  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  font-size: 0.8rem;
+  background: var(--accent-blue)/10;
+  color: var(--accent-blue);
+  padding: 0.1rem 0.4rem;
+  border-radius: 3px;
+  border: 1px solid var(--accent-blue)/15;
+}
+
+/* Blockquote — key insights */
+.paper-analysis blockquote {
+  border-left: 3px solid var(--accent-orange);
+  padding: 0.625rem 1rem;
+  margin: 0.75rem 0;
+  background: var(--accent-orange)/5;
+  border-radius: 0 6px 6px 0;
+  color: var(--ink);
+  opacity: 0.92;
+  font-style: normal;
+}
+.paper-analysis blockquote p {
+  margin-bottom: 0;
+}
+
+/* Tables — professional with header accent */
+.paper-analysis table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  margin: 1rem 0;
+  font-size: 0.8125rem;
+  border-radius: 8px;
+  overflow: hidden;
+  border: 1px solid var(--surface-dark-soft);
+}
+.paper-analysis thead {
+  background: var(--accent-blue)/12;
+}
+.paper-analysis th {
+  text-align: left;
+  padding: 0.625rem 0.875rem;
+  font-weight: 600;
+  color: var(--accent-blue);
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  border-bottom: 2px solid var(--accent-blue)/20;
+}
+.paper-analysis td {
+  padding: 0.5rem 0.875rem;
+  border-bottom: 1px solid var(--surface-dark-soft);
+  color: var(--ink);
+  opacity: 0.9;
+}
+.paper-analysis tr:last-child td {
+  border-bottom: none;
+}
+.paper-analysis tbody tr:hover {
+  background: var(--accent-blue)/5;
+}
+.paper-analysis td strong {
+  color: var(--accent-green);
+}
+
+/* Code blocks */
+.paper-analysis pre {
+  background: var(--surface-dark-soft);
+  border: 1px solid var(--surface-dark-soft);
+  border-radius: 8px;
+  padding: 1rem;
+  overflow-x: auto;
+  margin: 0.875rem 0;
+}
+.paper-analysis pre code {
+  background: none;
+  border: none;
+  padding: 0;
+  color: var(--ink);
+  font-size: 0.8125rem;
+}
+
+/* Horizontal rule */
+.paper-analysis hr {
+  border: none;
+  border-top: 1px solid var(--surface-dark-soft);
+  margin: 1.5rem 0;
+}
+
+/* Links */
+.paper-analysis a {
+  color: var(--accent-blue);
+  text-decoration: none;
+  border-bottom: 1px solid transparent;
+  transition: border-color 0.15s;
+}
+.paper-analysis a:hover {
+  border-bottom-color: var(--accent-blue);
+}
+
+/* Images */
+.paper-analysis img {
+  max-width: 100%;
+  border-radius: 8px;
+  margin: 0.75rem 0;
+  border: 1px solid var(--surface-dark-soft);
+}
+
+/* --- Highlight blocks rendered by custom components --- */
+.paper-highlight-block {
+  border-radius: 8px;
+  padding: 0.875rem 1rem;
+  margin: 0.75rem 0;
+  font-size: 0.875rem;
+  line-height: 1.7;
+}
+.paper-highlight-block.is-key {
+  background: var(--accent-blue)/8;
+  border: 1px solid var(--accent-blue)/20;
+  border-left: 3px solid var(--accent-blue);
+}
+.paper-highlight-block.is-warning {
+  background: var(--accent-orange)/8;
+  border: 1px solid var(--accent-orange)/20;
+  border-left: 3px solid var(--accent-orange);
+}
+.paper-highlight-block.is-success {
+  background: var(--accent-green)/8;
+  border: 1px solid var(--accent-green)/20;
+  border-left: 3px solid var(--accent-green);
+}
+
+/* Score badge */
+.paper-score-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  padding: 0.25rem 0.75rem;
+  border-radius: 999px;
+  font-weight: 700;
+  font-size: 0.9375rem;
+}
+.paper-score-badge.is-high {
+  background: var(--accent-green)/15;
+  color: var(--accent-green);
+}
+.paper-score-badge.is-mid {
+  background: var(--accent-orange)/15;
+  color: var(--accent-orange);
+}
+.paper-score-badge.is-low {
+  background: var(--accent-red)/15;
+  color: var(--accent-red);
+}
+
+/* Loading progress bar animation */
+@keyframes progress-indeterminate {
+  0% {
+    transform: translateX(-100%) scaleX(0.5);
+    opacity: 0.8;
+  }
+  50% {
+    transform: translateX(100%) scaleX(0.3);
+    opacity: 1;
+  }
+  100% {
+    transform: translateX(300%) scaleX(0.5);
+    opacity: 0.8;
+  }
+}
+.animate-progress {
+  animation: progress-indeterminate 1.2s ease-in-out infinite;
+  width: 40%;
 }

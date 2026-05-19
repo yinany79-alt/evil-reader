@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import "./globals.css";
 import NavBar from "@/components/NavBar";
 import Providers from "@/components/Providers";
+import ErrorBoundary from "@/components/ErrorBoundary";
 
 export const metadata: Metadata = {
   title: "evil-read-arxiv",
@@ -14,11 +15,13 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="zh" className="dark">
+    <html lang="zh" className="dark" suppressHydrationWarning>
       <body className="h-dvh flex flex-col">
         <Providers>
-          <main className="flex-1 min-h-0 overflow-hidden">{children}</main>
-          <NavBar />
+          <ErrorBoundary>
+            <main className="flex-1 min-h-0 overflow-hidden">{children}</main>
+            <NavBar />
+          </ErrorBoundary>
         </Providers>
       </body>
     </html>

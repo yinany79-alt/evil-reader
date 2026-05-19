@@ -10,8 +10,9 @@ export async function GET() {
 
     const settings: AppSettings = {
       claude: {
-        model: apiSettings.model || "claude-sonnet-4-6",
+        model: apiSettings.model || "glm-5",
         api_key: apiSettings.api_key || "",
+        base_url: apiSettings.base_url || "",
         max_tokens: 4096,
       },
       research,

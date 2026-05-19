@@ -3,7 +3,9 @@ export type Language = "zh" | "en";
 const translations: Record<Language, Record<string, string>> = {
   zh: {
     // Nav
+    "nav.home": "首页",
     "nav.papers": "论文",
+    "nav.analyze": "分析",
     "nav.favorites": "收藏",
     "nav.settings": "设置",
 
@@ -64,6 +66,8 @@ const translations: Record<Language, Record<string, string>> = {
     "settings.modelSelection": "模型选择",
     "settings.apiKeyLabel": "API Key（留空使用默认）",
     "settings.apiKeyPlaceholder": "留空使用内置默认 API",
+    "settings.baseUrlLabel": "API Base URL（留空使用默认）",
+    "settings.baseUrlPlaceholder": "例如: https://api.anthropic.com",
     "settings.researchInterests": "研究兴趣",
     "settings.delete": "删除",
     "settings.priority": "优先级: {value}",
@@ -80,10 +84,38 @@ const translations: Record<Language, Record<string, string>> = {
     "settings.newDomainPrompt": "新领域名称:",
     "settings.saved": "Settings saved!",
     "settings.failedToLoad": "Failed to load settings",
+
+    // Analyze page
+    "analyze.title": "论文分析",
+    "analyze.placeholder": "输入 arXiv URL 或论文 ID，例如：2401.12345",
+    "analyze.lookup": "查找",
+    "analyze.invalidId": "无效的 arXiv ID，请检查输入",
+    "analyze.notFound": "未找到该论文，请检查 ID 是否正确",
+    "analyze.lookingUp": "正在查找论文...",
+    "analyze.error": "查找失败",
+
+    // Export
+    "export.paper": "导出笔记",
+    "export.daily": "导出日报",
+    "export.success": "导出成功",
+    "export.error": "导出失败",
+
+    // Settings extra
+    "settings.exportConfig": "导出配置",
+    "settings.importConfig": "导入配置",
+    "settings.configImported": "配置已导入",
+    "settings.configExported": "配置已导出",
+    "settings.presetTemplates": "预设模板",
+    "settings.selectPreset": "选择预设...",
+    "settings.theme": "主题",
+    "settings.lightMode": "切换到浅色模式",
+    "settings.darkMode": "切换到深色模式",
   },
   en: {
     // Nav
+    "nav.home": "Home",
     "nav.papers": "Papers",
+    "nav.analyze": "Analyze",
     "nav.favorites": "Favorites",
     "nav.settings": "Settings",
 
@@ -144,6 +176,8 @@ const translations: Record<Language, Record<string, string>> = {
     "settings.modelSelection": "Model",
     "settings.apiKeyLabel": "API Key (leave empty for default)",
     "settings.apiKeyPlaceholder": "Leave empty to use built-in default API",
+    "settings.baseUrlLabel": "API Base URL (leave empty for default)",
+    "settings.baseUrlPlaceholder": "e.g., https://api.anthropic.com",
     "settings.researchInterests": "Research Interests",
     "settings.delete": "Delete",
     "settings.priority": "Priority: {value}",
@@ -160,6 +194,32 @@ const translations: Record<Language, Record<string, string>> = {
     "settings.newDomainPrompt": "New domain name:",
     "settings.saved": "Settings saved!",
     "settings.failedToLoad": "Failed to load settings",
+
+    // Analyze page
+    "analyze.title": "Paper Analysis",
+    "analyze.placeholder": "Enter arXiv URL or paper ID, e.g., 2401.12345",
+    "analyze.lookup": "Lookup",
+    "analyze.invalidId": "Invalid arXiv ID. Please check your input.",
+    "analyze.notFound": "Paper not found. Please check the ID.",
+    "analyze.lookingUp": "Looking up paper...",
+    "analyze.error": "Lookup failed",
+
+    // Export
+    "export.paper": "Export Note",
+    "export.daily": "Export Daily Digest",
+    "export.success": "Exported successfully",
+    "export.error": "Export failed",
+
+    // Settings extra
+    "settings.exportConfig": "Export Config",
+    "settings.importConfig": "Import Config",
+    "settings.configImported": "Config imported",
+    "settings.configExported": "Config exported",
+    "settings.presetTemplates": "Preset Templates",
+    "settings.selectPreset": "Select preset...",
+    "settings.theme": "Theme",
+    "settings.lightMode": "Switch to Light Mode",
+    "settings.darkMode": "Switch to Dark Mode",
   },
 };
 
@@ -288,12 +348,205 @@ Please generate a configuration for this research direction for future automatic
 Output only JSON, no other text.`,
   },
 
+  detailedAnalysis: {
+    zh: (title: string, abstract: string) =>
+      `你是一位AI/ML领域的顶级论文分析专家。请对以下论文进行深度分析，生成一份结构化的中文论文笔记。
+
+## 论文标题
+${title}
+
+## 论文摘要
+${abstract}
+
+## 输出要求
+请直接输出Markdown格式的分析报告（不要包含YAML frontmatter），包含以下章节：
+
+## 核心信息
+- **论文ID**: 从标题推断
+- **作者**: 从摘要推断
+- **机构**: 从摘要推断
+- **发布时间**: 从内容推断
+- **链接**: arXiv链接
+
+## 摘要翻译
+
+### 英文摘要
+[原文]
+
+### 中文翻译
+[将摘要翻译成流畅的中文]
+
+### 核心要点提炼
+- **研究背景**: [背景]
+- **研究动机**: [动机]
+- **核心方法**: [一句话概括]
+- **主要结果**: [关键数据]
+- **研究意义**: [意义]
+
+## 研究背景与动机
+
+### 领域现状
+[详细描述]
+
+### 现有方法的局限性
+[分析现有方法的问题]
+
+### 研究动机
+[为什么需要这项研究]
+
+## 方法概述
+
+### 核心思想
+[通俗易懂地解释]
+
+### 方法框架
+[描述整体架构和各模块]
+
+### 各模块详细说明
+[每个模块的功能、输入、输出、关键技术]
+
+## 实验结果
+
+### 主要结果
+[用表格展示关键数据对比]
+
+### 结果分析
+[详细分析]
+
+## 深度分析
+
+### 研究价值评估
+[理论贡献、实际应用价值、领域影响]
+
+### 方法优势详解
+[2-3个核心优势]
+
+### 局限性分析
+[2-3个主要局限]
+
+## 综合评价
+
+### 总体评分
+**X.X/10** - [一句话理由]
+
+### 分项评分
+| 评分维度 | 分数 | 评分理由 |
+|----------|------|----------|
+| 创新性 | X/10 | [理由] |
+| 技术质量 | X/10 | [理由] |
+| 实验充分性 | X/10 | [理由] |
+| 写作质量 | X/10 | [理由] |
+| 实用性 | X/10 | [理由] |
+
+### 重点关注
+[值得关注的3个技术点]
+
+注意：
+1. 所有内容用中文撰写
+2. 行内公式用 $...$，块级公式用 $$...$$
+3. 分析要基于摘要内容，合理推断和扩展
+4. 评分要客观，基于一致性标准`,
+
+    en: (title: string, abstract: string) =>
+      `You are a top-tier AI/ML paper analysis expert. Please perform a deep analysis of the following paper and generate a structured English paper note.
+
+## Paper Title
+${title}
+
+## Paper Abstract
+${abstract}
+
+## Output Requirements
+Output a Markdown analysis report directly (no YAML frontmatter), containing these sections:
+
+## Core Information
+- **Paper ID**: inferred from title
+- **Authors**: inferred from abstract
+- **Institution**: inferred from abstract
+- **Published**: inferred from content
+- **Links**: arXiv links
+
+## Abstract
+
+### Original Abstract
+[original text]
+
+### Key Takeaways
+- **Background**: [context]
+- **Motivation**: [why this research]
+- **Core Method**: [one sentence summary]
+- **Key Results**: [key numbers]
+- **Significance**: [impact]
+
+## Research Background & Motivation
+
+### Current State of the Field
+[detailed description]
+
+### Limitations of Existing Methods
+[analysis of problems]
+
+### Research Motivation
+[why this research is needed]
+
+## Method Overview
+
+### Core Idea
+[explain in plain language]
+
+### Method Framework
+[describe overall architecture and modules]
+
+### Detailed Module Description
+[each module's function, input, output, key techniques]
+
+## Experimental Results
+
+### Main Results
+[use tables to show key data comparisons]
+
+### Results Analysis
+[detailed analysis]
+
+## In-Depth Analysis
+
+### Research Value Assessment
+[theoretical contributions, practical value, field impact]
+
+### Method Advantages
+[2-3 core advantages]
+
+### Limitations
+[2-3 main limitations]
+
+## Assessment
+
+### Overall Score
+**X.X/10** - [one sentence justification]
+
+### Detailed Scoring
+| Dimension | Score | Justification |
+|-----------|-------|---------------|
+| Innovation | X/10 | [reason] |
+| Technical Quality | X/10 | [reason] |
+| Experimental Rigor | X/10 | [reason] |
+| Writing Quality | X/10 | [reason] |
+| Practicality | X/10 | [reason] |
+
+### Key Points to Note
+[3 noteworthy technical points]
+
+Notes:
+1. All content in English
+2. Inline math with $...$, display math with $$...$$
+3. Analysis should be based on the abstract content with reasonable inference
+4. Scoring should be objective with consistent standards`,
+  },
+
   translateFocus: {
     zh: (focus: string) =>
-      `将以下中文研究方向翻译为英文搜索关键词（用逗号分隔，3-6个关键词，只输出关键词）：
-${focus}`,
+      `将以下中文研究兴趣翻译为英文关键词，用于学术论文搜索。只输出英文关键词，用空格分隔，不要其他文字：${focus}`,
     en: (focus: string) =>
-      `Convert the following research topic into English search keywords (comma-separated, 3-6 keywords, output only keywords):
-${focus}`,
+      `Extract concise English search keywords from this research interest for academic paper search. Output only keywords separated by spaces, no other text: ${focus}`,
   },
 };

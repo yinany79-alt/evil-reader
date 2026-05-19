@@ -7,6 +7,9 @@ import type {
   PreferenceUpdateResult,
   AppSettings,
   FavoriteFolder,
+  BookmarksData,
+  StatusResponse,
+  HistoryResponse,
 } from "./types";
 
 const BASE = "/api";
@@ -145,4 +148,91 @@ export async function filterPapers(
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ date, focus }),
   });
+}
+
+export async function lookupPaper(arxivId: string): Promise<Paper> {
+  return fetchJson(`${BASE}/papers/lookup?id=${encodeURIComponent(arxivId)}`);
+}
+
+export async function exportPaperMarkdown(arxivId: string): Promise<Blob> {
+  const res = await fetch(`${BASE}/export/paper/${encodeURIComponent(arxivId)}`);
+  if (!res.ok) throw new Error("Export failed");
+  return res.blob();
+}
+
+export async function exportDailyDigest(date: string): Promise<Blob> {
+  const res = await fetch(`${BASE}/export/daily?date=${encodeURIComponent(date)}`);
+  if (!res.ok) throw new Error("Export failed");
+  return res.blob();
+}
+
+export async function exportConfig(): Promise<Blob> {
+  const res = await fetch(`${BASE}/settings/export`);
+  if (!res.ok) throw new Error("Export failed");
+  return res.blob();
+}
+
+export async function importConfig(yaml: string): Promise<{ success: boolean }> {
+  return fetchJson(`${BASE}/settings/import`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ content: yaml }),
+  });
+}
+
+export async function fetchDeepAnalysis(arxivId: string): Promise<string | null> {
+  const res = await fetch(`${BASE}/papers/${encodeURIComponent(arxivId)}/deep-analyze`);
+  if (!res.ok) return null;
+  const data = await res.json();
+  return data.markdown || null;
+}
+
+export async function generateDeepAnalysis(paper: Paper): Promise<string> {
+  const res = await fetch(`${BASE}/papers/${encodeURIComponent(paper.arxiv_id)}/deep-analyze`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      title: paper.title,
+      abstract: paper.original_abstract || paper.summary,
+      domain: paper.matched_domain,
+      score: paper.scores.recommendation,
+      authors: paper.authors,
+      categories: paper.categories,
+      keywords: paper.matched_keywords,
+    }),
+  });
+  if (!res.ok) {
+    const body = await res.json().catch(() => ({}));
+    throw new Error((body as { error?: string }).error || `HTTP ${res.status}`);
+  }
+  const data = await res.json();
+  return data.markdown;
+}
+
+export async function fetchBookmarks(): Promise<BookmarksData> {
+  return fetchJson(`${BASE}/bookmarks`);
+}
+
+export async function addBookmarkApi(arxivId: string, title: string): Promise<{ success: boolean }> {
+  return fetchJson(`${BASE}/bookmarks`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ arxivId, title }),
+  });
+}
+
+export async function removeBookmarkApi(arxivId: string): Promise<{ success: boolean }> {
+  return fetchJson(`${BASE}/bookmarks`, {
+    method: "DELETE",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ arxivId }),
+  });
+}
+
+export async function fetchStatus(): Promise<StatusResponse> {
+  return fetchJson(`${BASE}/status`);
+}
+
+export async function fetchHistory(days = 30): Promise<HistoryResponse> {
+  return fetchJson(`${BASE}/history?days=${days}`);
 }

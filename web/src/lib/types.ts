@@ -103,10 +103,48 @@ export interface FavoritesData {
   folders: FavoriteFolder[];
 }
 
+export interface Bookmark {
+  arxivId: string;
+  title: string;
+  markdown: string;
+  savedAt: string;
+}
+
+export interface BookmarksData {
+  bookmarks: Bookmark[];
+}
+
+export interface StatusResponse {
+  bookmarkedIds: string[];
+  analyzedIds: string[];
+}
+
+export interface HistoryDayTitle {
+  arxivId: string;
+  title: string;
+  summary: string;
+  domain: string;
+  analyzed: boolean;
+  bookmarked: boolean;
+}
+
+export interface HistoryDay {
+  date: string;
+  count: number;
+  analyzedCount: number;
+  bookmarkedCount: number;
+  titles: HistoryDayTitle[];
+}
+
+export interface HistoryResponse {
+  days: HistoryDay[];
+}
+
 export interface AppSettings {
   claude: {
     model: string;
     api_key: string;
+    base_url: string;
     max_tokens: number;
   };
   research: ResearchConfig;

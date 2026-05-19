@@ -11,6 +11,8 @@ import type {
   PaperImage,
   ResearchConfig,
   FavoritesData,
+  BookmarksData,
+  Bookmark,
 } from "./types";
 
 const DATA_DIR = path.join(process.cwd(), "..", "data");
@@ -100,11 +102,53 @@ export async function cachePapers(date: string, data: PapersResponse) {
 export async function listCachedDates(): Promise<string[]> {
   await ensureDir(CACHE_DIR);
   const files = await fs.readdir(CACHE_DIR);
-  return files
-    .filter((f) => f.endsWith(".json"))
-    .map((f) => f.replace(".json", ""))
-    .sort()
-    .reverse();
+  const dates = new Set<string>();
+  const dateRe = /^(\d{4}-\d{2}-\d{2})/;
+  for (const f of files) {
+    if (!f.endsWith(".json")) continue;
+    const m = f.match(dateRe);
+    if (m) dates.add(m[1]);
+  }
+  return Array.from(dates).sort().reverse();
+}
+
+export async function listCachedFilesByDate(date: string): Promise<string[]> {
+  await ensureDir(CACHE_DIR);
+  const files = await fs.readdir(CACHE_DIR);
+  return files.filter(
+    (f) => f.startsWith(date) && f.endsWith(".json") && !f.includes("_focus_")
+  );
+}
+
+export async function getRepresentativeCacheForDate(
+  date: string
+): Promise<PapersResponse | null> {
+  const files = await listCachedFilesByDate(date);
+  if (files.length === 0) return null;
+  // Prefer day_zh, then day_en, then any non-focus, then anything
+  const preferred =
+    files.find((f) => f === `${date}_day_zh.json`) ??
+    files.find((f) => f === `${date}_day_en.json`) ??
+    files.find((f) => f.includes("_day_")) ??
+    files.sort()[0];
+  try {
+    const raw = await fs.readFile(path.join(CACHE_DIR, preferred), "utf-8");
+    return JSON.parse(raw) as PapersResponse;
+  } catch {
+    return null;
+  }
+}
+
+export async function listAnalyzedIds(): Promise<string[]> {
+  const dir = path.join(DATA_DIR, "paper_notes");
+  try {
+    const files = await fs.readdir(dir);
+    return files
+      .filter((f) => f.endsWith(".md"))
+      .map((f) => f.replace(/\.md$/, ""));
+  } catch {
+    return [];
+  }
 }
 
 // --- Research Config (YAML) ---
@@ -234,7 +278,7 @@ export async function getFavoritePapers(): Promise<Paper[]> {
   const seenIds = new Set<string>();
 
   for (const date of dates) {
-    const cached = await getCachedPapers(date);
+    const cached = await getRepresentativeCacheForDate(date);
     if (!cached) continue;
     for (const paper of cached.papers) {
       if (likedIds.has(paper.arxiv_id) && !seenIds.has(paper.arxiv_id)) {
@@ -246,4 +290,36 @@ export async function getFavoritePapers(): Promise<Paper[]> {
   }
 
   return allPapers;
+}
+
+// --- Bookmarks (deep analysis saves) ---
+
+const BOOKMARKS_PATH = path.join(DATA_DIR, "bookmarks.json");
+
+export async function getBookmarks(): Promise<BookmarksData> {
+  return readJson(BOOKMARKS_PATH, { bookmarks: [] });
+}
+
+export async function addBookmark(bookmark: Omit<Bookmark, "savedAt">): Promise<boolean> {
+  const data = await getBookmarks();
+  const idx = data.bookmarks.findIndex((b) => b.arxivId === bookmark.arxivId);
+  if (idx >= 0) {
+    data.bookmarks[idx] = { ...bookmark, savedAt: new Date().toISOString() };
+  } else {
+    data.bookmarks.unshift({ ...bookmark, savedAt: new Date().toISOString() });
+  }
+  await writeJson(BOOKMARKS_PATH, data);
+  return true;
+}
+
+export async function removeBookmark(arxivId: string): Promise<boolean> {
+  const data = await getBookmarks();
+  data.bookmarks = data.bookmarks.filter((b) => b.arxivId !== arxivId);
+  await writeJson(BOOKMARKS_PATH, data);
+  return true;
+}
+
+export async function isBookmarked(arxivId: string): Promise<boolean> {
+  const data = await getBookmarks();
+  return data.bookmarks.some((b) => b.arxivId === arxivId);
 }

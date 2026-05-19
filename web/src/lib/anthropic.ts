@@ -4,7 +4,7 @@ import path from "path";
 
 const DEFAULT_API_KEY = "YOUR_API_KEY";
 const DEFAULT_BASE_URL = "YOUR_BASE_URL";
-const DEFAULT_MODEL = "claude-sonnet-4-6";
+const DEFAULT_MODEL = "glm-5";
 
 const SETTINGS_PATH = path.join(process.cwd(), "..", "data", "api_settings.json");
 

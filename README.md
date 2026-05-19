@@ -71,7 +71,19 @@
 - **多端适配** — 桌面双栏布局 + 移动端滑动卡片，支持手势导航
 - **技术栈**：Next.js 16 + React 19 + TypeScript + TailwindCSS 4 + Anthropic Claude SDK
 
-## 安装
+## 🚀 一键安装
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/yinany79-alt/evil-reader/main/install.sh | bash
+```
+
+自动完成：克隆项目 → 安装依赖 → 构建 → 启动
+
+启动后访问 **http://localhost:3000**，首次使用请前往 **/settings** 配置 API Key。
+
+---
+
+## 安装（手动）
 
 ### 前置要求
 

@@ -18,29 +18,35 @@ async function generateSummary(
   paper: Paper,
   client: Anthropic,
   model: string,
-  lang: Language
+  lang: Language,
+  retries = 2
 ): Promise<string> {
-  try {
-    const response = await client.messages.create({
-      model,
-      max_tokens: 512,
-      messages: [
-        {
-          role: "user",
-          content: prompts.summary[lang](
-            paper.title,
-            paper.original_abstract || paper.summary
-          ),
-        },
-      ],
-    });
-    const text =
-      response.content[0].type === "text" ? response.content[0].text : "";
-    return text.trim();
-  } catch (err) {
-    console.error(`Summary generation failed for ${paper.arxiv_id}:`, err);
-    return "";
+  for (let attempt = 0; attempt <= retries; attempt++) {
+    try {
+      const response = await client.messages.create({
+        model,
+        max_tokens: 512,
+        messages: [
+          {
+            role: "user",
+            content: prompts.summary[lang](
+              paper.title,
+              paper.original_abstract || paper.summary
+            ),
+          },
+        ],
+      });
+      const text =
+        response.content[0].type === "text" ? response.content[0].text : "";
+      return text.trim();
+    } catch (err) {
+      console.error(`Summary generation failed for ${paper.arxiv_id} (attempt ${attempt + 1}):`, err);
+      if (attempt < retries) {
+        await new Promise((r) => setTimeout(r, 1000 * (attempt + 1)));
+      }
+    }
   }
+  return "";
 }
 
 async function batchGenerateSummaries(
@@ -49,7 +55,7 @@ async function batchGenerateSummaries(
   model: string,
   lang: Language
 ): Promise<Paper[]> {
-  const CONCURRENCY = 5;
+  const CONCURRENCY = 2;
   const results = [...papers];
 
   for (let i = 0; i < results.length; i += CONCURRENCY) {

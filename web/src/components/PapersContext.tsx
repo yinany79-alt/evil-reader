@@ -14,8 +14,28 @@ import {
   fetchPapers as apiFetchPapers,
   fetchPapersWithFocus,
   filterPapers as apiFilterPapers,
+  fetchDeepAnalysis,
+  generateDeepAnalysis,
+  fetchBookmarks,
+  addBookmarkApi,
+  removeBookmarkApi,
+  fetchStatus,
 } from "@/lib/api";
 import { useLanguage } from "@/components/LanguageContext";
+
+export type AnalysisStage =
+  | "checking_cache"
+  | "generating"
+  | "extracting_images"
+  | "done"
+  | "error";
+
+export interface DeepAnalysisState {
+  stage: AnalysisStage;
+  markdown: string | null;
+  error: string | null;
+  startTime: number;
+}
 
 interface PapersContextValue {
   papers: Paper[];
@@ -40,6 +60,11 @@ interface PapersContextValue {
   handleFilter: (focus: string) => void;
   handleClear: () => void;
   initialized: boolean;
+  getAnalysisState: (arxivId: string) => DeepAnalysisState | undefined;
+  startAnalysis: (paper: Paper, force?: boolean) => void;
+  bookmarkedIds: Set<string>;
+  toggleBookmark: (arxivId: string, title: string) => Promise<boolean>;
+  analyzedIds: Set<string>;
 }
 
 const PapersContext = createContext<PapersContextValue | null>(null);
@@ -63,6 +88,86 @@ export function PapersProvider({ children }: { children: React.ReactNode }) {
   const [activeFocus, setActiveFocus] = useState("");
   const [filtering, setFiltering] = useState(false);
   const [initialized, setInitialized] = useState(false);
+  const [analysisMap, setAnalysisMap] = useState<Map<string, DeepAnalysisState>>(new Map());
+  const [bookmarkedIds, setBookmarkedIds] = useState<Set<string>>(new Set());
+  const [analyzedIds, setAnalyzedIds] = useState<Set<string>>(new Set());
+
+  const getAnalysisState = useCallback((arxivId: string) => analysisMap.get(arxivId), [analysisMap]);
+
+  const toggleBookmark = useCallback(async (arxivId: string, title: string): Promise<boolean> => {
+    const isBookmarked = bookmarkedIds.has(arxivId);
+    try {
+      if (isBookmarked) {
+        await removeBookmarkApi(arxivId);
+        setBookmarkedIds((prev) => { const next = new Set(prev); next.delete(arxivId); return next; });
+        return false;
+      } else {
+        await addBookmarkApi(arxivId, title);
+        setBookmarkedIds((prev) => new Set(prev).add(arxivId));
+        return true;
+      }
+    } catch {
+      return isBookmarked;
+    }
+  }, [bookmarkedIds]);
+
+  // Load bookmarks + analyzed status on mount
+  useEffect(() => {
+    fetchBookmarks()
+      .then((data) => {
+        setBookmarkedIds(new Set(data.bookmarks.map((b) => b.arxivId)));
+      })
+      .catch(() => {});
+    fetchStatus()
+      .then((data) => {
+        setAnalyzedIds(new Set(data.analyzedIds));
+      })
+      .catch(() => {});
+  }, []);
+
+  const startAnalysis = useCallback((paper: Paper, force = false) => {
+    const existing = analysisMap.get(paper.arxiv_id);
+    if (!force && existing && (existing.stage === "generating" || existing.stage === "extracting_images")) return;
+
+    const initialState: DeepAnalysisState = {
+      stage: "checking_cache",
+      markdown: null,
+      error: null,
+      startTime: Date.now(),
+    };
+    setAnalysisMap((prev) => new Map(prev).set(paper.arxiv_id, initialState));
+
+    // Step 1: check cache
+    fetchDeepAnalysis(paper.arxiv_id)
+      .then((cached) => {
+        if (cached) {
+          setAnalysisMap((prev) =>
+            new Map(prev).set(paper.arxiv_id, { ...prev.get(paper.arxiv_id)!, stage: "done", markdown: cached })
+          );
+          setAnalyzedIds((prev) => new Set(prev).add(paper.arxiv_id));
+          return;
+        }
+        // Step 2: generate
+        setAnalysisMap((prev) =>
+          new Map(prev).set(paper.arxiv_id, { ...prev.get(paper.arxiv_id)!, stage: "generating" })
+        );
+        return generateDeepAnalysis(paper).then((md) => {
+          setAnalysisMap((prev) =>
+            new Map(prev).set(paper.arxiv_id, { ...prev.get(paper.arxiv_id)!, stage: "done", markdown: md })
+          );
+          setAnalyzedIds((prev) => new Set(prev).add(paper.arxiv_id));
+        });
+      })
+      .catch((err) => {
+        setAnalysisMap((prev) =>
+          new Map(prev).set(paper.arxiv_id, {
+            ...prev.get(paper.arxiv_id)!,
+            stage: "error",
+            error: err instanceof Error ? err.message : "Analysis failed",
+          })
+        );
+      });
+  }, [analysisMap]);
 
   // Use ref to track if a search is in-flight so navigation doesn't kill it
   const abortRef = useRef(false);
@@ -200,11 +305,18 @@ export function PapersProvider({ children }: { children: React.ReactNode }) {
       handleFilter,
       handleClear,
       initialized,
+      getAnalysisState,
+      startAnalysis,
+      bookmarkedIds,
+      toggleBookmark,
+      analyzedIds,
     }),
     [
       papers, currentIndex, date, dateRange, loading, error,
       feedbackCount, updatingPrefs, focusInput, activeFocus, filtering,
       initialized, setDateRange, loadPapers, handleSearch, handleFilter, handleClear,
+      analysisMap, getAnalysisState, startAnalysis,
+      bookmarkedIds, toggleBookmark, analyzedIds,
     ]
   );
 

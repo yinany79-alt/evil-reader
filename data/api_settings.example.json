@@ -1,0 +1,5 @@
+{
+  "api_key": "YOUR_API_KEY_HERE",
+  "base_url": "YOUR_BASE_URL_HERE",
+  "model": "claude-sonnet-4-20250514"
+}

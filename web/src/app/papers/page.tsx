@@ -1,13 +1,23 @@
 "use client";
 
-import { useCallback } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { usePapersContext } from "@/components/PapersContext";
 import { useLanguage } from "@/components/LanguageContext";
-import { submitFeedback, updatePreferences } from "@/lib/api";
+import { submitFeedback, updatePreferences, exportDailyDigest } from "@/lib/api";
 import PaperCard from "@/components/PaperCard";
 import PaperListItem from "@/components/PaperListItem";
 import SwipeContainer from "@/components/SwipeContainer";
 import ProgressBar from "@/components/ProgressBar";
+import DomainTagCloud from "@/components/DomainTagCloud";
+import { useToast } from "@/components/Toast";
+import {
+  Calendar,
+  Inbox,
+  Check,
+  Download,
+  Search,
+  Sparkles,
+} from "lucide-react";
 
 const DATE_RANGES = [
   { value: "", labelKey: "papers.today" },
@@ -18,25 +28,23 @@ const DATE_RANGES = [
 function DateRangeSelector({
   value,
   onChange,
-  compact,
   t,
 }: {
   value: string;
   onChange: (v: string) => void;
-  compact?: boolean;
   t: (key: string, params?: Record<string, string | number>) => string;
 }) {
   return (
-    <div className="flex gap-1.5">
+    <div className="flex gap-1 bg-[var(--canvas-dark)] rounded-lg p-0.5">
       {DATE_RANGES.map((r) => (
         <button
           key={r.value}
           onClick={() => onChange(r.value)}
-          className={`rounded-full font-medium transition-colors ${
+          className={`px-3 py-1 rounded-md text-xs font-medium transition-all ${
             value === r.value
-              ? "bg-[var(--accent-blue)] text-[var(--bg-primary)]"
-              : "bg-[var(--bg-primary)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] border border-[var(--border)]"
-          } ${compact ? "px-2 py-0.5 text-[10px]" : "px-2.5 py-1 text-xs"}`}
+              ? "bg-[var(--surface-dark)] text-[var(--ink)] shadow-sm"
+              : "text-[var(--body)] hover:text-[var(--ink)]"
+          }`}
         >
           {t(r.labelKey)}
         </button>
@@ -45,86 +53,9 @@ function DateRangeSelector({
   );
 }
 
-function SearchBar({
-  focusInput,
-  setFocusInput,
-  activeFocus,
-  loading,
-  filtering,
-  papersCount,
-  onSearch,
-  onFilter,
-  onClear,
-  compact,
-  t,
-}: {
-  focusInput: string;
-  setFocusInput: (v: string) => void;
-  activeFocus: string;
-  loading: boolean;
-  filtering: boolean;
-  papersCount: number;
-  onSearch: (focus: string) => void;
-  onFilter: (focus: string) => void;
-  onClear: () => void;
-  compact?: boolean;
-  t: (key: string, params?: Record<string, string | number>) => string;
-}) {
-  const inputClass = compact
-    ? "flex-1 px-2.5 py-1.5 rounded-lg bg-[var(--bg-primary)] border border-[var(--border)] text-xs text-[var(--text-primary)] placeholder-[var(--text-secondary)] focus:outline-none focus:border-[var(--accent-blue)]"
-    : "flex-1 px-3 py-2 rounded-lg bg-[var(--bg-primary)] border border-[var(--border)] text-sm text-[var(--text-primary)] placeholder-[var(--text-secondary)] focus:outline-none focus:border-[var(--accent-blue)]";
-
-  return (
-    <>
-      <div className="flex gap-2">
-        <input
-          type="text"
-          value={focusInput}
-          onChange={(e) => setFocusInput(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === "Enter" && focusInput.trim()) onSearch(focusInput);
-          }}
-          placeholder={compact ? t("papers.searchPlaceholderCompact") : t("papers.searchPlaceholder")}
-          className={inputClass}
-        />
-      </div>
-      {focusInput.trim() && (
-        <div className="flex gap-2 mt-2">
-          <button
-            onClick={() => onFilter(focusInput)}
-            disabled={filtering || papersCount === 0}
-            className={`flex-1 rounded-lg font-bold border border-[var(--accent-blue)] text-[var(--accent-blue)] disabled:opacity-50 ${compact ? "px-2 py-1 text-[10px] rounded" : "px-3 py-1.5 text-xs bg-[var(--bg-card)]"}`}
-          >
-            {filtering ? t("papers.filtering") : compact ? t("papers.filter") : t("papers.filterInResults")}
-          </button>
-          <button
-            onClick={() => onSearch(focusInput)}
-            disabled={loading}
-            className={`flex-1 rounded-lg font-bold bg-[var(--accent-blue)] text-[var(--bg-primary)] disabled:opacity-50 ${compact ? "px-2 py-1 text-[10px] rounded" : "px-3 py-1.5 text-xs"}`}
-          >
-            {loading ? t("papers.searching") : compact ? t("papers.search") : t("papers.searchAgain")}
-          </button>
-        </div>
-      )}
-      {activeFocus && (
-        <div className="flex items-center gap-2 mt-2">
-          {!compact && <span className="text-xs text-[var(--text-secondary)]">{t("papers.currentDirection")}</span>}
-          <span className={`px-2 py-0.5 rounded-full bg-[var(--accent-blue)]/20 text-[var(--accent-blue)] ${compact ? "text-[10px]" : "text-xs"}`}>
-            {activeFocus}
-          </span>
-          <button
-            onClick={onClear}
-            className={`text-[var(--text-secondary)] hover:text-[var(--accent-red)] ${compact ? "text-[10px]" : "text-xs"}`}
-          >
-            {t("papers.clear")}
-          </button>
-        </div>
-      )}
-    </>
-  );
-}
-
 export default function PapersPage() {
+  const [activeDomain, setActiveDomain] = useState<string | null>(null);
+
   const {
     papers,
     setPapers,
@@ -143,28 +74,56 @@ export default function PapersPage() {
     setFocusInput,
     activeFocus,
     filtering,
-    loadPapers,
     handleSearch,
     handleFilter,
     handleClear,
   } = usePapersContext();
   const { t } = useLanguage();
+  const toast = useToast();
+
+  // Domain filter: derive filtered list on the fly
+  const displayedPapers = useMemo(() => {
+    if (!activeDomain) return papers;
+    return papers.filter((p) => p.matched_domain === activeDomain);
+  }, [papers, activeDomain]);
+
+  // Adjust currentIndex to stay within filtered view
+  useEffect(() => {
+    if (displayedPapers.length > 0 && currentIndex >= displayedPapers.length) {
+      setCurrentIndex(Math.max(0, displayedPapers.length - 1));
+    }
+  }, [displayedPapers.length, currentIndex, setCurrentIndex]);
+
+  // Honor a pending arxivId stashed by the dashboard / calendar
+  useEffect(() => {
+    if (papers.length === 0) return;
+    let pending: string | null = null;
+    try { pending = sessionStorage.getItem("pendingArxivId"); } catch {}
+    if (!pending) return;
+    const idx = papers.findIndex((p) => p.arxiv_id === pending);
+    if (idx >= 0) {
+      setCurrentIndex(idx);
+    }
+    try { sessionStorage.removeItem("pendingArxivId"); } catch {}
+  }, [papers, setCurrentIndex]);
 
   const handleFeedback = useCallback(
     async (rating: "like" | "neutral" | "dislike" | undefined) => {
-      const paper = papers[currentIndex];
+      const paper = displayedPapers[currentIndex];
       if (!paper) return;
+
+      const arxivId = paper.arxiv_id;
 
       if (rating === undefined) {
         setPapers((prev) =>
-          prev.map((p, i) => (i === currentIndex ? { ...p, feedback: undefined } : p))
+          prev.map((p) => (p.arxiv_id === arxivId ? { ...p, feedback: undefined } : p))
         );
         setFeedbackCount((c) => Math.max(0, c - 1));
         return;
       }
 
       setPapers((prev) =>
-        prev.map((p, i) => (i === currentIndex ? { ...p, feedback: rating } : p))
+        prev.map((p) => (p.arxiv_id === arxivId ? { ...p, feedback: rating } : p))
       );
       setFeedbackCount((c) => c + (paper.feedback ? 0 : 1));
 
@@ -172,7 +131,7 @@ export default function PapersPage() {
         const result = await submitFeedback(paper, rating, date);
 
         setTimeout(() => {
-          if (currentIndex < papers.length - 1) {
+          if (currentIndex < displayedPapers.length - 1) {
             setCurrentIndex((i) => i + 1);
           }
         }, 500);
@@ -186,13 +145,20 @@ export default function PapersPage() {
       } catch (err) {
         console.error("Feedback failed:", err);
         setPapers((prev) =>
-          prev.map((p, i) =>
-            i === currentIndex ? { ...p, feedback: paper.feedback } : p
-          )
+          prev.map((p) => (p.arxiv_id === arxivId ? { ...p, feedback: paper.feedback } : p))
         );
       }
     },
-    [papers, currentIndex, date, updatingPrefs, setPapers, setFeedbackCount, setCurrentIndex, setUpdatingPrefs]
+    [
+      displayedPapers,
+      currentIndex,
+      date,
+      updatingPrefs,
+      setPapers,
+      setFeedbackCount,
+      setCurrentIndex,
+      setUpdatingPrefs,
+    ]
   );
 
   const handleSwipe = useCallback(
@@ -206,158 +172,308 @@ export default function PapersPage() {
     [currentIndex, papers.length, setCurrentIndex]
   );
 
-  const searchBarProps = {
-    focusInput,
-    setFocusInput,
-    activeFocus,
-    loading,
-    filtering,
-    papersCount: papers.length,
-    onSearch: handleSearch,
-    onFilter: handleFilter,
-    onClear: handleClear,
-    t,
+  const handleDailyExport = async () => {
+    try {
+      const blob = await exportDailyDigest(date);
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `daily_digest_${date}.md`;
+      a.click();
+      URL.revokeObjectURL(url);
+      toast({ type: "success", message: "Daily digest exported" });
+    } catch {
+      toast({ type: "error", message: "Export failed" });
+    }
   };
 
-  const renderContent = () => {
-    if (loading) {
-      return (
-        <div className="flex-1 flex flex-col items-center justify-center gap-4">
-          <div className="w-10 h-10 border-2 border-[var(--accent-blue)] border-t-transparent rounded-full animate-spin" />
-          <p className="text-sm lg:text-base text-[var(--text-secondary)]">
-            {activeFocus ? t("papers.searchingFocus", { focus: activeFocus }) : t("papers.loadingDate", { date })}
-          </p>
-        </div>
-      );
-    }
+  const hasPapers = !loading && !error && displayedPapers.length > 0;
 
-    if (error) {
-      return (
-        <div className="flex-1 flex flex-col items-center justify-center gap-4 px-8">
-          <p className="text-[var(--accent-red)] text-sm lg:text-base text-center">{error}</p>
-          <button
-            onClick={() => activeFocus ? handleSearch(activeFocus) : loadPapers(date)}
-            className="px-6 py-2.5 bg-[var(--accent-blue)] text-[var(--bg-primary)] rounded-lg text-sm lg:text-base font-bold"
-          >
-            {t("papers.retry")}
-          </button>
-        </div>
-      );
-    }
-
-    if (papers.length === 0) {
-      return (
-        <div className="flex-1 flex flex-col items-center justify-center gap-4">
-          <p className="text-5xl">📭</p>
-          <p className="text-sm lg:text-base text-[var(--text-secondary)]">
-            {activeFocus ? t("papers.noResultsFocus", { focus: activeFocus }) : t("papers.noResultsDate", { date })}
-          </p>
-        </div>
-      );
-    }
-
-    return null;
-  };
-
-  const hasPapers = !loading && !error && papers.length > 0;
-
-  return (
-    <div className="h-full flex flex-col lg:flex-row">
-      {/* Mobile: search bar (always visible) */}
-      <div className="flex-shrink-0 px-4 py-3 border-b border-[var(--border)] bg-[var(--bg-secondary)] lg:hidden space-y-2">
-        <DateRangeSelector value={dateRange} onChange={setDateRange} t={t} />
-        <SearchBar {...searchBarProps} />
+  // --- Empty / Loading state ---
+  const renderEmptyState = () => (
+    <div className="h-full flex flex-col items-center justify-center px-6">
+      <div className="w-16 h-16 rounded-2xl bg-[var(--surface-dark-soft)] flex items-center justify-center mb-4">
+        {loading ? (
+          <div className="w-6 h-6 border-2 border-[var(--accent-blue)] border-t-transparent rounded-full animate-spin" />
+        ) : (
+          <Inbox size={28} className="text-[var(--body)]" />
+        )}
       </div>
+      <p className="text-sm text-[var(--body)] text-center mb-4">
+        {loading
+          ? activeFocus
+            ? t("papers.searchingFocus", { focus: activeFocus })
+            : t("papers.loadingDate", { date })
+          : activeFocus
+            ? t("papers.noResultsFocus", { focus: activeFocus })
+            : t("papers.noResultsDate", { date })}
+      </p>
+      {!loading && (
+        <button
+          onClick={() =>
+            activeFocus ? handleSearch(activeFocus) : undefined
+          }
+          disabled={loading}
+          className="flex items-center gap-2 px-4 py-2 rounded-lg bg-[var(--surface-dark-soft)] text-sm text-[var(--body)] hover:text-[var(--ink)] hover:bg-[var(--surface-dark)] transition-colors"
+        >
+          <Sparkles size={14} />
+          {t("papers.retry")}
+        </button>
+      )}
+      {error && (
+        <p className="text-xs text-[var(--accent-red)] mt-3">{error}</p>
+      )}
+    </div>
+  );
 
-      {/* Left panel — paper list (desktop only) */}
-      <div className="hidden lg:flex lg:flex-col lg:w-[340px] xl:w-[380px] border-r border-[var(--border)] bg-[var(--bg-secondary)] flex-shrink-0">
-        <div className="flex-shrink-0 px-4 py-3 border-b border-[var(--border)]">
-          <div className="flex items-center justify-between mb-2">
-            <div className="flex items-center gap-2">
-              <span className="text-sm">📅</span>
-              <DateRangeSelector value={dateRange} onChange={setDateRange} compact t={t} />
+  // --- Mobile layout ---
+  const renderMobile = () => (
+    <>
+      <div className="flex-shrink-0 px-4 py-3 space-y-2 border-b border-[var(--surface-dark-soft)] bg-[var(--canvas-dark)]">
+        <div className="flex items-center justify-between">
+          <DateRangeSelector value={dateRange} onChange={setDateRange} t={t} />
+          {feedbackCount > 0 && (
+            <span className="flex items-center gap-1 text-xs text-[var(--accent-green)]">
+              <Check size={12} />
+              {feedbackCount}
+            </span>
+          )}
+        </div>
+        <div className="flex gap-2">
+          <input
+            type="text"
+            value={focusInput}
+            onChange={(e) => setFocusInput(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && focusInput.trim()) handleSearch(focusInput);
+            }}
+            placeholder={t("papers.searchPlaceholderCompact")}
+            className="flex-1 px-3 py-2 rounded-lg bg-[var(--surface-dark-soft)] border border-transparent text-sm text-[var(--ink)] placeholder-[var(--body)] focus:outline-none focus:border-[var(--accent-blue)]/50 transition-colors"
+          />
+        </div>
+        {focusInput.trim() && (
+          <div className="flex gap-2">
+            <button
+              onClick={() => handleFilter(focusInput)}
+              disabled={filtering || papers.length === 0}
+              className="flex-1 rounded-lg text-xs border border-[var(--accent-blue)]/40 text-[var(--accent-blue)] disabled:opacity-50 px-3 py-1.5 hover:bg-[var(--accent-blue)]/10 transition-colors"
+            >
+              {filtering ? t("papers.filtering") : t("papers.filter")}
+            </button>
+            <button
+              onClick={() => handleSearch(focusInput)}
+              disabled={loading}
+              className="flex-1 rounded-lg text-xs bg-[var(--ink)] text-[var(--canvas-dark)] disabled:opacity-50 px-3 py-1.5"
+            >
+              {loading ? t("papers.searching") : t("papers.search")}
+            </button>
+          </div>
+        )}
+        {activeFocus && (
+          <div className="flex items-center gap-2">
+            <span className="px-2 py-0.5 rounded bg-[var(--accent-blue)]/15 text-[var(--accent-blue)] text-xs">
+              {activeFocus}
+            </span>
+            <button
+              onClick={handleClear}
+              className="text-xs text-[var(--body)] hover:text-[var(--accent-red)]"
+            >
+              {t("papers.clear")}
+            </button>
+          </div>
+        )}
+      </div>
+      {hasPapers ? (
+        <>
+          <ProgressBar
+            current={currentIndex}
+            total={displayedPapers.length}
+            date={date}
+            feedbackCount={feedbackCount}
+          />
+          {updatingPrefs && (
+            <div className="px-4 py-1 text-[10px] text-center text-[var(--accent-green)] bg-[var(--accent-green)]/10 font-mono-label">
+              {t("papers.updatingPrefsFromFeedback")}
             </div>
+          )}
+          <div className="flex-1 min-h-0">
+            <SwipeContainer
+              currentIndex={currentIndex}
+              totalItems={displayedPapers.length}
+              onSwipe={handleSwipe}
+            >
+              <PaperCard
+                key={displayedPapers[currentIndex].arxiv_id}
+                paper={displayedPapers[currentIndex]}
+                onFeedback={handleFeedback}
+              />
+            </SwipeContainer>
+          </div>
+        </>
+      ) : (
+        renderEmptyState()
+      )}
+    </>
+  );
+
+  // --- Desktop layout ---
+  const renderDesktop = () => (
+    <div className="h-full flex">
+      {/* Left panel */}
+      <div className="w-[320px] xl:w-[360px] flex-shrink-0 border-r border-[var(--surface-dark-soft)] flex flex-col bg-[var(--canvas-dark)]">
+        {/* Header area */}
+        <div className="flex-shrink-0 p-4 space-y-3 border-b border-[var(--surface-dark-soft)]">
+          {/* Date + stats row */}
+          <div className="flex items-center justify-between">
+            <DateRangeSelector value={dateRange} onChange={setDateRange} t={t} />
             <div className="flex items-center gap-2">
-              <span className="bg-[var(--accent-blue)] text-[var(--bg-primary)] px-2.5 py-0.5 rounded-full text-xs font-bold">
-                {papers.length} papers
-              </span>
+              {hasPapers && (
+                <span className="text-xs text-[var(--body)]">
+                  <span className="text-[var(--ink)] font-medium">{papers.length}</span> papers
+                </span>
+              )}
               {feedbackCount > 0 && (
-                <span className="text-xs text-[var(--accent-green)]">
-                  ✓{feedbackCount}
+                <span className="flex items-center gap-0.5 text-xs text-[var(--accent-green)]">
+                  <Check size={11} />
+                  {feedbackCount}
                 </span>
               )}
             </div>
           </div>
-          <SearchBar {...searchBarProps} compact />
+
+          {/* Search */}
+          <div className="flex gap-2">
+            <div className="flex-1 relative">
+              <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--body)]" />
+              <input
+                type="text"
+                value={focusInput}
+                onChange={(e) => setFocusInput(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" && focusInput.trim()) handleSearch(focusInput);
+                }}
+                placeholder={t("papers.searchPlaceholderCompact")}
+                className="w-full pl-8 pr-3 py-2 rounded-lg bg-[var(--surface-dark-soft)] border border-transparent text-sm text-[var(--ink)] placeholder-[var(--body)] focus:outline-none focus:border-[var(--accent-blue)]/50 transition-colors"
+              />
+            </div>
+          </div>
+          {focusInput.trim() && (
+            <div className="flex gap-2">
+              <button
+                onClick={() => handleFilter(focusInput)}
+                disabled={filtering || papers.length === 0}
+                className="flex-1 rounded-lg text-xs border border-[var(--accent-blue)]/40 text-[var(--accent-blue)] disabled:opacity-50 px-3 py-1.5 hover:bg-[var(--accent-blue)]/10 transition-colors"
+              >
+                {filtering ? t("papers.filtering") : t("papers.filter")}
+              </button>
+              <button
+                onClick={() => handleSearch(focusInput)}
+                disabled={loading}
+                className="flex-1 rounded-lg text-xs bg-[var(--ink)] text-[var(--canvas-dark)] disabled:opacity-50 px-3 py-1.5"
+              >
+                {loading ? t("papers.searching") : t("papers.searchAgain")}
+              </button>
+            </div>
+          )}
+          {activeFocus && (
+            <div className="flex items-center gap-2">
+              <span className="px-2 py-0.5 rounded bg-[var(--accent-blue)]/15 text-[var(--accent-blue)] text-xs">
+                {activeFocus}
+              </span>
+              <button
+                onClick={handleClear}
+                className="text-xs text-[var(--body)] hover:text-[var(--accent-red)]"
+              >
+                {t("papers.clear")}
+              </button>
+            </div>
+          )}
+
+          {/* Domain tag cloud */}
+          {hasPapers && (
+            <DomainTagCloud
+              papers={papers}
+              activeDomain={activeDomain}
+              onSelectDomain={setActiveDomain}
+            />
+          )}
+
+          {/* Progress bar + export */}
+          {hasPapers && (
+            <div className="flex items-center gap-3">
+              <div className="flex-1 h-1 bg-[var(--surface-dark-soft)] rounded-full overflow-hidden">
+                <div
+                  className="h-full bg-[var(--accent-blue)] rounded-full transition-all duration-300"
+                  style={{ width: `${((currentIndex + 1) / displayedPapers.length) * 100}%` }}
+                />
+              </div>
+              <span className="text-[10px] font-mono-label text-[var(--body)]">
+                {currentIndex + 1}/{displayedPapers.length}
+              </span>
+              <button
+                onClick={handleDailyExport}
+                className="p-1 text-[var(--body)] hover:text-[var(--ink)] transition-colors"
+                title="Export daily digest"
+              >
+                <Download size={13} />
+              </button>
+            </div>
+          )}
           {updatingPrefs && (
-            <div className="mt-1 text-xs text-center text-[var(--accent-green)]">
+            <div className="text-[11px] text-center text-[var(--accent-green)] font-mono-label">
               {t("papers.updatingPrefs")}
             </div>
           )}
         </div>
+
+        {/* Paper list */}
         <div className="flex-1 overflow-y-auto">
-          {hasPapers && papers.map((paper, index) => (
-            <PaperListItem
-              key={paper.arxiv_id}
-              paper={paper}
-              isSelected={index === currentIndex}
-              onClick={() => setCurrentIndex(index)}
-            />
-          ))}
-          {!hasPapers && (
-            <div className="flex-1 flex items-center justify-center p-8">
-              {renderContent()}
+          {loading ? (
+            <div className="p-4 space-y-3">
+              {[1, 2, 3, 4, 5].map((i) => (
+                <div key={i} className="animate-pulse">
+                  <div className="h-4 w-3/4 bg-[var(--surface-dark-soft)] rounded mb-2" />
+                  <div className="h-3 w-1/2 bg-[var(--surface-dark-soft)] rounded mb-1" />
+                  <div className="h-3 w-full bg-[var(--surface-dark-soft)]/50 rounded" />
+                </div>
+              ))}
             </div>
+          ) : hasPapers ? (
+            displayedPapers.map((paper, index) => (
+              <PaperListItem
+                key={paper.arxiv_id}
+                paper={paper}
+                isSelected={index === currentIndex}
+                onClick={() => setCurrentIndex(index)}
+              />
+            ))
+          ) : (
+            renderEmptyState()
           )}
         </div>
       </div>
 
-      {/* Right panel */}
-      <div className="flex-1 min-w-0 flex flex-col">
+      {/* Right: Paper detail */}
+      <div className="flex-1 min-w-0 overflow-y-auto bg-[var(--canvas-dark)]">
         {hasPapers ? (
-          <>
-            <div className="lg:hidden">
-              <ProgressBar
-                current={currentIndex}
-                total={papers.length}
-                date={date}
-                feedbackCount={feedbackCount}
-              />
-              {updatingPrefs && (
-                <div className="px-4 py-1 text-[10px] text-center text-[var(--accent-green)] bg-green-900/20">
-                  {t("papers.updatingPrefsFromFeedback")}
-                </div>
-              )}
-            </div>
-
-            <div className="flex-1 min-h-0 lg:hidden">
-              <SwipeContainer
-                currentIndex={currentIndex}
-                totalItems={papers.length}
-                onSwipe={handleSwipe}
-              >
-                <PaperCard
-                  key={papers[currentIndex].arxiv_id}
-                  paper={papers[currentIndex]}
-                  onFeedback={handleFeedback}
-                />
-              </SwipeContainer>
-            </div>
-
-            <div className="hidden lg:flex lg:flex-1 lg:min-h-0">
-              <div className="flex-1 overflow-y-auto">
-                <PaperCard
-                  key={papers[currentIndex].arxiv_id}
-                  paper={papers[currentIndex]}
-                  onFeedback={handleFeedback}
-                />
-              </div>
-            </div>
-          </>
+          <PaperCard
+            key={displayedPapers[currentIndex].arxiv_id}
+            paper={displayedPapers[currentIndex]}
+            onFeedback={handleFeedback}
+          />
         ) : (
-          renderContent()
+          renderEmptyState()
         )}
       </div>
+    </div>
+  );
+
+  return (
+    <div className="h-full flex flex-col lg:flex-row">
+      {/* Mobile */}
+      <div className="flex flex-col h-full lg:hidden">{renderMobile()}</div>
+      {/* Desktop */}
+      <div className="hidden lg:block h-full w-full">{renderDesktop()}</div>
     </div>
   );
 }
